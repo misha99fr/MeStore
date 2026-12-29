@@ -1,0 +1,19 @@
+TBO1
+id=MeClock
+version=1.0.0
+author=MeUI
+
+local ui=require('TabletOSGraphics/miui')
+local b=require('doubleBuffering')
+local e=require('event')
+local w,h=b.getResolution()
+while true do
+    ui.rect(1,1,w,h,0x101525)
+    local y=math.floor(h/2)-1
+    local date=ui.clockFace(math.floor((w-18)/2)+1,y)
+    ui.center(1,y+4,w,0x87B8FF,date)
+    ui.center(1,2,w,0xFA9264,'MeClock')
+    b.drawChanges()
+    local name=e.pull(2)
+    if name=='drop' or name=='key_up' or name=='CLOSE' or name=='ESS' then return end
+end

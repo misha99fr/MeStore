@@ -1,0 +1,83 @@
+TBO1
+id=NanoProStore
+version=1.0.0
+author=MeUI Demo
+
+local core=require('TabletOSCore')
+local fs=require('filesystem')
+local ui=require('TabletOSGraphics/miui')
+local buf=require('doubleBuffering')
+local event=require('event')
+local g=require('TabletOSGraphics')
+local lang=ui.lang
+local w,h=buf.getResolution()
+local width=math.min(72,w-4)
+local x=math.floor((w-width)/2)+1
+local top=h>=18 and 10 or 5
+local step=h>=18 and 3 or 1
+local count=math.max(1,math.floor((h-top-1)/step))
+local tab,offset=1,0
+local entries={}
+local function refresh()
+    entries={}
+    local dir=tab==1 and '/TabletOS/Apps/' or '/TabletOS/Desktop/'
+    for f in fs.list(dir) do
+        local file=f:gsub('/$','')
+        local path=dir..file
+        if tab==1 and file:sub(-4)=='.pkg' and fs.exists(path..'/Main.lua') and file~='NanoProStore.pkg' then
+            entries[#entries+1]={name=file:sub(1,-5),path=path}
+        elseif tab==2 and file:lower():sub(-4)=='.tbo' and not fs.isDirectory(path) and file~='NanoProStore.tbo' then
+            entries[#entries+1]={name=file,path=path}
+        end
+    end
+    table.sort(entries,function(a,b)return a.name<b.name end)
+end
+local function draw()
+    local c=ui.palette()
+    ui.rect(1,2,w,h-2,c.paper)
+    g.drawBars({statusBarBack=c.paper,statusBarFore=c.ink,navBarBack=c.paper,navBarFore=c.ink})
+    if h>=18 then
+        ui.card(x,2,width,5,0x6543C1)
+        ui.center(x,3,width,0xFFFFFF,'NanoProStore')
+        ui.center(x,5,width,0xE0D8FF,lang('Локальный каталог  /  1.0.0','Local catalog  /  1.0.0'))
+    else ui.center(x,2,width,c.ink,'NanoProStore') end
+    buf.drawText(x+1,2,h>=18 and 0xFFFFFF or c.ink,'←')
+    local half=math.floor(width/2)
+    for i,t in ipairs({lang('Установлено','Installed'),lang('Пакеты .tbo','Local .tbo')}) do
+        local l=x+(i-1)*half
+        ui.rect(l,top-2,half,1,i==tab and c.selected or c.tile)
+        ui.center(l,top-2,half,i==tab and c.accent or c.grey,t)
+    end
+    offset=math.max(0,math.min(offset,#entries-count))
+    if #entries==0 then ui.center(x,top,width,c.grey,lang('Положите .tbo в /TabletOS/Desktop','Copy .tbo files to /TabletOS/Desktop')) end
+    for i=1,math.min(count,#entries-offset) do
+        local row=entries[offset+i]
+        local y=top+(i-1)*step
+        ui.card(x,y,width,step,c.tile)
+        local cy=y+math.floor(step/2)
+        buf.drawText(x+1,cy,c.ink,ui.fit(row.name,width-15))
+        ui.center(x+width-13,cy,12,c.accent,tab==1 and lang('Открыть','Open') or lang('Установить','Install'))
+    end
+    if #entries>count then ui.center(x,h-1,width,c.grey,'↑  '..(offset+1)..'–'..math.min(#entries,offset+count)..' / '..#entries..'  ↓') end
+    g.drawChanges()
+end
+refresh()
+while true do
+    draw()
+    local name,_,tx,ty,b=event.pull()
+    if name=='CLOSE' or name=='ESS' or (name=='key_up' and ty==1) then return end
+    if name=='scroll' then offset=offset-b
+    elseif name=='key_up' and (ty==200 or ty==208) then offset=offset+(ty==200 and -1 or 1)
+    elseif name=='drop' and b==0 then
+        if ty==h or (ty==2 and tx<=x+4) then return end
+        if tx>=x and tx<x+width then
+            if ty==top-2 then
+                tab=tx<x+math.floor(width/2) and 1 or 2
+                offset=0; refresh()
+            elseif ty>=top and ty<top+step*count then
+                local row=entries[offset+1+math.floor((ty-top)/step)]
+                if row then core.executeFile(row.path);refresh() end
+            elseif ty==h-1 then offset=offset+(tx<w/2 and -count or count) end
+        end
+    end
+end

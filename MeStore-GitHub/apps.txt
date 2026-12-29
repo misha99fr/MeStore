@@ -1,0 +1,3 @@
+NanoProStore|tools|Локальные приложения и файлы TBO|Local apps and TBO files|本地应用和 TBO 文件|本機應用程式與 TBO 檔案
+GlowTap|game|Попади в светящуюся плитку за 30 секунд|Tap glowing tiles for 30 seconds|30 秒内点击发光方块|30 秒內點擊發光方塊
+MeClock|tools|Настольные часы и дата|Desk clock and date|桌面时钟和日期|桌面時鐘與日期
