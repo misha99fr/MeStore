@@ -1,6 +1,6 @@
 TBO1
 id=BatteryDebug
-version=1.0.0
+version=1.1.0
 author=MeUI
 
 local ui=require('TabletOSGraphics/miui')
@@ -9,7 +9,13 @@ local graphics=require('TabletOSGraphics')
 local event=require('event')
 local computer=require('computer')
 local lang=ui.lang
--- Override the shared presentation function only, never computer.energy().
+local power=require('MePower')
+if not power.debugLevel then
+    graphics.drawInfo('BatteryDebug',{'MePower 1.1 required', '/lib/MePower.lua'})
+    return
+end
+local notice,untilTime
+local preview
 local real=ui._batteryDebugReal or ui.charge
 local function set(value)
     if value==nil then
@@ -22,12 +28,19 @@ local function set(value)
         ui._batteryDebugPercent=value
         ui.charge=function() return value/100,value..'%' end
     end
+    local warning,text=power.debugLevel(value)
+    if warning then
+        notice=nil
+        graphics.drawWarning(warning,{text})
+    elseif text then
+        notice,untilTime=text,computer.uptime()+3
+    elseif not value then notice=nil end
     computer.pushSignal('REDRAW_ALL')
 end
 local function current()
     return ui._batteryDebugPercent or math.floor(real()*100+0.5)
 end
-local presets={0,1,10,15,50,80,100}
+local presets={0,5,10,15,50,80,100}
 local input=lang('Введите целое число 0–100','Enter an integer 0–100','输入整数 0–100','輸入整數 0–100')
 local function edit()
     local raw=graphics.drawEdit('BatteryDebug',{input},'')
@@ -50,7 +63,8 @@ while true do
     local buttons=chips+(tall and 3 or 2)
     local half=math.floor((width-1)/2)
     local active=ui._batteryDebugPercent~=nil
-    local value=current()
+    local value=preview or current()
+    if notice and computer.uptime()>=untilTime then notice=nil end
     local _,actual=real()
     local color=value<=15 and 0xD6473E or 0x008763
     ui.rect(1,2,w,h-2,c.paper)
@@ -58,8 +72,8 @@ while true do
     buffer.drawText(left,top,c.ink,'←')
     ui.center(left,top,width,c.ink,'BatteryDebug')
     if tall then ui.card(left,top+1,width,4,c.tile) end
-    ui.center(left,top+(tall and 2 or 1),width,c.ink,lang('Реальный заряд: ','Real charge: ','实际电量：','實際電量：')..actual)
-    ui.center(left,top+(tall and 3 or 2),width,active and color or c.grey,active and ('DEBUG   '..value..'%') or lang('Подмена выключена','Override off','模拟已关闭','模擬已關閉'))
+    ui.center(left,top+(tall and 2 or 1),width,c.ink,notice or lang('Реальный заряд: ','Real charge: ','实际电量：','實際電量：')..actual)
+    ui.center(left,top+(tall and 3 or 2),width,active and color or c.grey,(active or preview) and ('DEBUG   '..value..'%') or lang('Подмена выключена','Override off','模拟已关闭','模擬已關閉'))
     ui.rect(left,y,width,1,c.line)
     local marker=math.floor((width-1)*value/100+0.5)
     ui.rect(left,y,marker+1,1,color)
@@ -75,7 +89,7 @@ while true do
     ui.center(left,buttons,half,0xFFFFFF,lang('Ввести %','Set %','输入百分比','輸入百分比'))
     ui.card(left+width-half,buttons-pad,half,1+2*pad,c.tile)
     ui.center(left+width-half,buttons,half,c.ink,lang('Сбросить','Reset','重置','重設'))
-    if tall then ui.center(left,buttons+2,width,c.grey,lang('Только индикация • до перезагрузки','Display only • resets on reboot','仅模拟显示，重启后恢复','僅模擬顯示，重新啟動後還原')) end
+    if tall then ui.center(left,buttons+2,width,c.grey,lang('Симуляция • до перезагрузки','Simulation • resets on reboot','模拟模式，重启后恢复','模擬模式，重新啟動後還原')) end
     graphics.drawChanges()
     local name,_,x,t,btn=event.pull(3)
     if name=='CLOSE' or name=='ESS' then return end
@@ -83,10 +97,12 @@ while true do
         if t==1 then return elseif t==203 then set(current()-1) elseif t==205 then set(current()+1) elseif t==28 then edit() elseif t==19 then set(nil) end
     elseif name=='touch' and btn==0 then
         dragging=t==y and x>=left and x<left+width
-        if dragging then set((x-left)*100/(width-1)) end
-    elseif name=='drag' and dragging then set((x-left)*100/(width-1))
+        if dragging then preview=math.floor((x-left)*100/(width-1)+0.5) end
+    elseif name=='drag' and dragging then preview=math.max(0,math.min(100,math.floor((x-left)*100/(width-1)+0.5)))
     elseif name=='drop' then
-        if dragging then dragging=false
+        if dragging then
+            dragging=false;preview=nil
+            set((x-left)*100/(width-1))
         elseif btn==0 then
             local nav=graphics.clickedToBarButton(x,t)
             if nav=='HOME' or nav=='BACK' or (t==top and x<=left+3) then return end
