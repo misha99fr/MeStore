@@ -2,3 +2,4 @@ MESTORE1
 NanoProStore|1.0.0|3575|43cc14daf1420a884ca4c9bba04e93af083dbeda514f2ccb5a9f5484f33a9c1e|tools|Локальные приложения и файлы TBO|Local apps and TBO files|本地应用和 TBO 文件|本機應用程式與 TBO 檔案
 GlowTap|1.0.0|1389|20352e91823ad5ce9d2c1877076e5d2f07e044564c4cfa15951855f60b896fb9|game|Попади в светящуюся плитку за 30 секунд|Tap glowing tiles for 30 seconds|30 秒内点击发光方块|30 秒內點擊發光方塊
 MeClock|1.0.0|513|e03d4a07b2380fd01be014de9fa729b60ad60b9f09d489a5c41f389bdaff4499|tools|Настольные часы и дата|Desk clock and date|桌面时钟和日期|桌面時鐘與日期
+BatteryDebug|1.0.0|4662|2ddc23340ff697ff09f87a5b6ad1490171e7dac680f94ce69163844e06c7b8e9|tools|Тестовый заряд от 0 до 100% до перезагрузки|Simulate battery level from 0 to 100% until reboot|模拟电量 0–100%，重启后恢复|模擬電量 0–100%，重新啟動後還原

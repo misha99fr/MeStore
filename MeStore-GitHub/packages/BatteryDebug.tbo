@@ -1,0 +1,101 @@
+TBO1
+id=BatteryDebug
+version=1.0.0
+author=MeUI
+
+local ui=require('TabletOSGraphics/miui')
+local buffer=require('doubleBuffering')
+local graphics=require('TabletOSGraphics')
+local event=require('event')
+local computer=require('computer')
+local lang=ui.lang
+-- Override the shared presentation function only, never computer.energy().
+local real=ui._batteryDebugReal or ui.charge
+local function set(value)
+    if value==nil then
+        ui.charge=real
+        ui._batteryDebugReal=nil
+        ui._batteryDebugPercent=nil
+    else
+        value=math.max(0,math.min(100,math.floor(value+0.5)))
+        ui._batteryDebugReal=real
+        ui._batteryDebugPercent=value
+        ui.charge=function() return value/100,value..'%' end
+    end
+    computer.pushSignal('REDRAW_ALL')
+end
+local function current()
+    return ui._batteryDebugPercent or math.floor(real()*100+0.5)
+end
+local presets={0,1,10,15,50,80,100}
+local input=lang('Введите целое число 0–100','Enter an integer 0–100','输入整数 0–100','輸入整數 0–100')
+local function edit()
+    local raw=graphics.drawEdit('BatteryDebug',{input},'')
+    if not raw or raw=='' then return end
+    if not raw:match('^[0-9]+$') or tonumber(raw)>100 then
+        graphics.drawInfo('BatteryDebug',{input});return
+    end
+    set(tonumber(raw))
+end
+local dragging=false
+while true do
+    local w,h=buffer.getResolution()
+    local c=ui.palette()
+    local width=math.min(w-4,60)
+    local left=math.floor((w-width)/2)+1
+    local tall=h>=18
+    local top=tall and math.floor((h-14)/2)+1 or 2
+    local y=top+(tall and 6 or 3)
+    local chips=y+(tall and 2 or 1)
+    local buttons=chips+(tall and 3 or 2)
+    local half=math.floor((width-1)/2)
+    local active=ui._batteryDebugPercent~=nil
+    local value=current()
+    local _,actual=real()
+    local color=value<=15 and 0xD6473E or 0x008763
+    ui.rect(1,2,w,h-2,c.paper)
+    graphics.drawBars({statusBarBack=c.paper,statusBarFore=c.ink,navBarBack=c.paper,navBarFore=c.ink})
+    buffer.drawText(left,top,c.ink,'←')
+    ui.center(left,top,width,c.ink,'BatteryDebug')
+    if tall then ui.card(left,top+1,width,4,c.tile) end
+    ui.center(left,top+(tall and 2 or 1),width,c.ink,lang('Реальный заряд: ','Real charge: ','实际电量：','實際電量：')..actual)
+    ui.center(left,top+(tall and 3 or 2),width,active and color or c.grey,active and ('DEBUG   '..value..'%') or lang('Подмена выключена','Override off','模拟已关闭','模擬已關閉'))
+    ui.rect(left,y,width,1,c.line)
+    local marker=math.floor((width-1)*value/100+0.5)
+    ui.rect(left,y,marker+1,1,color)
+    buffer.drawText(left+marker,y,0xFFFFFF,'●')
+    for i,p in ipairs(presets) do
+        local a=math.floor((i-1)*width/#presets)
+        local n=math.floor(i*width/#presets)-a
+        ui.rect(left+a,chips,n-1,1,active and p==value and color or c.tile)
+        ui.center(left+a,chips,n-1,active and p==value and 0xFFFFFF or c.ink,p..'%')
+    end
+    local pad=tall and 1 or 0
+    ui.card(left,buttons-pad,half,1+2*pad,0x246CD9)
+    ui.center(left,buttons,half,0xFFFFFF,lang('Ввести %','Set %','输入百分比','輸入百分比'))
+    ui.card(left+width-half,buttons-pad,half,1+2*pad,c.tile)
+    ui.center(left+width-half,buttons,half,c.ink,lang('Сбросить','Reset','重置','重設'))
+    if tall then ui.center(left,buttons+2,width,c.grey,lang('Только индикация • до перезагрузки','Display only • resets on reboot','仅模拟显示，重启后恢复','僅模擬顯示，重新啟動後還原')) end
+    graphics.drawChanges()
+    local name,_,x,t,btn=event.pull(3)
+    if name=='CLOSE' or name=='ESS' then return end
+    if name=='key_up' then
+        if t==1 then return elseif t==203 then set(current()-1) elseif t==205 then set(current()+1) elseif t==28 then edit() elseif t==19 then set(nil) end
+    elseif name=='touch' and btn==0 then
+        dragging=t==y and x>=left and x<left+width
+        if dragging then set((x-left)*100/(width-1)) end
+    elseif name=='drag' and dragging then set((x-left)*100/(width-1))
+    elseif name=='drop' then
+        if dragging then dragging=false
+        elseif btn==0 then
+            local nav=graphics.clickedToBarButton(x,t)
+            if nav=='HOME' or nav=='BACK' or (t==top and x<=left+3) then return end
+            if x>=left and x<left+width then
+                if t==chips then set(presets[math.ceil((x-left+1)*#presets/width)])
+                elseif math.abs(t-buttons)<=pad then
+                    if x<left+half then edit() elseif x>=left+width-half then set(nil) end
+                end
+            end
+        end
+    end
+end
